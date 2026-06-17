@@ -1,10 +1,11 @@
 const WebSocket = require('ws');
 
 class WebSocketServer {
-  constructor(port, channelManager, ffmpegAvailable = false) {
+  constructor(port, channelManager, ffmpegAvailable = false, announcementManager = null) {
     this.port = port;
     this.channelManager = channelManager;
     this.ffmpegAvailable = ffmpegAvailable;
+    this.announcementManager = announcementManager;
     this.wss = null;
     this.clients = new Map();
   }
@@ -89,6 +90,50 @@ class WebSocketServer {
       });
     });
 
+    if (this.announcementManager) {
+      this.announcementManager.on('clientAnnouncement', (channelId, data) => {
+        this.broadcastToChannel(channelId, {
+          type: 'announcement',
+          channelId,
+          text: data.text,
+          config: data.config
+        });
+      });
+
+      this.announcementManager.on('announcementStart', (channelId, data) => {
+        this.broadcastToChannel(channelId, {
+          type: 'announcementStart',
+          channelId,
+          text: data.text,
+          config: data.config
+        });
+      });
+
+      this.announcementManager.on('announcementEnd', (channelId) => {
+        this.broadcastToChannel(channelId, {
+          type: 'announcementEnd',
+          channelId
+        });
+      });
+
+      this.announcementManager.on('configChanged', (config) => {
+        this.broadcastAll({
+          type: 'announcementConfigChanged',
+          global: true,
+          config
+        });
+      });
+
+      this.announcementManager.on('channelConfigChanged', (channelId, config) => {
+        this.broadcastToChannel(channelId, {
+          type: 'announcementConfigChanged',
+          channelId,
+          global: false,
+          config
+        });
+      });
+    }
+
     console.log(`WebSocket server running on port ${this.port}`);
   }
 
@@ -113,6 +158,33 @@ class WebSocketServer {
         break;
       case 'volume':
         this.channelManager.setVolume(channelId, params?.volume);
+        break;
+      case 'setAnnouncementConfig':
+        if (this.announcementManager) {
+          if (params?.global) {
+            this.announcementManager.setGlobalConfig(params.config);
+          } else {
+            this.announcementManager.setChannelConfig(channelId, params.config);
+          }
+        }
+        break;
+      case 'testAnnouncement':
+        if (this.announcementManager) {
+          this.announcementManager.testAnnouncement(channelId, params?.text);
+        }
+        break;
+      case 'getAnnouncementConfig':
+        if (this.announcementManager) {
+          const config = params?.global 
+            ? this.announcementManager.getGlobalConfig()
+            : this.announcementManager.getChannelConfig(channelId);
+          ws.send(JSON.stringify({
+            type: 'announcementConfig',
+            channelId,
+            global: params?.global || false,
+            config
+          }));
+        }
         break;
     }
   }
@@ -139,7 +211,7 @@ class WebSocketServer {
     const channel = this.channelManager.getChannel(channelId);
     if (!channel) return;
 
-    ws.send(JSON.stringify({
+    const status = {
       type: 'status',
       channelId,
       name: channel.name,
@@ -157,7 +229,14 @@ class WebSocketServer {
       })),
       currentIndex: channel.currentIndex,
       ffmpegAvailable: this.ffmpegAvailable
-    }));
+    };
+
+    if (this.announcementManager) {
+      status.announcementConfig = this.announcementManager.getChannelConfig(channelId);
+      status.announcementGlobalConfig = this.announcementManager.getGlobalConfig();
+    }
+
+    ws.send(JSON.stringify(status));
   }
 
   stop() {

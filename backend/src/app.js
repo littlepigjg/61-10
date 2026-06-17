@@ -7,6 +7,7 @@ const config = require('../config.json');
 const ChannelManager = require('./channel-manager');
 const AudioStreamer = require('./audio-streamer');
 const WebSocketServer = require('./ws-server');
+const AnnouncementManager = require('./announcement-manager');
 
 let ffmpegAvailable = false;
 try {
@@ -63,7 +64,9 @@ channelManager.init();
 
 const audioStreamer = new AudioStreamer(channelManager);
 
-const wsServer = new WebSocketServer(config.wsPort, channelManager, ffmpegAvailable);
+const announcementManager = new AnnouncementManager(config, channelManager);
+
+const wsServer = new WebSocketServer(config.wsPort, channelManager, ffmpegAvailable, announcementManager);
 wsServer.start();
 
 app.get('/api/channels', (req, res) => {
@@ -234,6 +237,53 @@ app.get('/api/config', (req, res) => {
     port: config.port,
     wsPort: config.wsPort
   });
+});
+
+app.get('/api/announcements/config', (req, res) => {
+  res.json(announcementManager.getGlobalConfig());
+});
+
+app.put('/api/announcements/config', (req, res) => {
+  const newConfig = announcementManager.setGlobalConfig(req.body);
+  res.json({ success: true, config: newConfig });
+});
+
+app.get('/api/announcements/channels/:channelId/config', (req, res) => {
+  const config = announcementManager.getChannelConfig(req.params.channelId);
+  if (!config) {
+    return res.status(404).json({ error: 'Channel not found' });
+  }
+  res.json(config);
+});
+
+app.put('/api/announcements/channels/:channelId/config', (req, res) => {
+  const channel = channelManager.getChannel(req.params.channelId);
+  if (!channel) {
+    return res.status(404).json({ error: 'Channel not found' });
+  }
+  const newConfig = announcementManager.setChannelConfig(req.params.channelId, req.body);
+  res.json({ success: true, config: newConfig });
+});
+
+app.get('/api/announcements/channels/config', (req, res) => {
+  res.json(announcementManager.getAllChannelConfigs());
+});
+
+app.post('/api/announcements/channels/:channelId/test', (req, res) => {
+  const channel = channelManager.getChannel(req.params.channelId);
+  if (!channel) {
+    return res.status(404).json({ error: 'Channel not found' });
+  }
+  const result = announcementManager.testAnnouncement(req.params.channelId, req.body?.text);
+  res.json({ success: true, ...result });
+});
+
+app.get('/api/announcements/channels/:channelId/state', (req, res) => {
+  const state = announcementManager.getAnnouncementState(req.params.channelId);
+  if (!state) {
+    return res.status(404).json({ error: 'Channel not found' });
+  }
+  res.json(state);
 });
 
 app.listen(config.port, () => {

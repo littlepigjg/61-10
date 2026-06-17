@@ -5,6 +5,8 @@ class DJPanel {
     this.playlist = [];
     this.currentIndex = -1;
     this.isPlaying = false;
+    this.announcementConfig = null;
+    this.announcementGlobalConfig = null;
 
     this.channelList = document.getElementById('channelList');
     this.djChannelName = document.getElementById('djChannelName');
@@ -17,6 +19,24 @@ class DJPanel {
     this.djListenerCount = document.getElementById('djListenerCount');
     this.playlistCount = document.getElementById('playlistCount');
     this.playlistEl = document.getElementById('playlist');
+
+    this.globalAnnouncementToggle = document.getElementById('globalAnnouncementToggle');
+    this.channelAnnouncementToggle = document.getElementById('channelAnnouncementToggle');
+    this.announcementMode = document.getElementById('announcementMode');
+    this.announcementTemplate = document.getElementById('announcementTemplate');
+    this.customTemplateGroup = document.getElementById('customTemplateGroup');
+    this.customTemplate = document.getElementById('customTemplate');
+    this.duckingEnabled = document.getElementById('duckingEnabled');
+    this.ttsRate = document.getElementById('ttsRate');
+    this.ttsPitch = document.getElementById('ttsPitch');
+    this.ttsVolume = document.getElementById('ttsVolume');
+    this.duckingVolume = document.getElementById('duckingVolume');
+    this.fadeInDuration = document.getElementById('fadeInDuration');
+    this.fadeOutDuration = document.getElementById('fadeOutDuration');
+    this.testAnnouncementText = document.getElementById('testAnnouncementText');
+    this.testAnnouncementBtn = document.getElementById('testAnnouncementBtn');
+    this.saveAnnouncementBtn = document.getElementById('saveAnnouncementBtn');
+    this.announcementConfigEl = document.getElementById('announcementConfig');
 
     this.init();
   }
@@ -109,6 +129,18 @@ class DJPanel {
       case 'volumeChange':
         this.handleVolumeChange(data);
         break;
+      case 'announcementConfig':
+        this.handleAnnouncementConfig(data);
+        break;
+      case 'announcementConfigChanged':
+        this.handleAnnouncementConfigChanged(data);
+        break;
+      case 'announcementStart':
+        console.log('播报开始:', data.text);
+        break;
+      case 'announcementEnd':
+        console.log('播报结束');
+        break;
     }
   }
 
@@ -134,6 +166,65 @@ class DJPanel {
     this.updatePlayPauseButton();
     this.updateStatusBadge();
     this.channelVolume.value = Math.round((data.volume || 1) * 100);
+
+    if (data.announcementConfig) {
+      this.announcementConfig = data.announcementConfig;
+    }
+    if (data.announcementGlobalConfig) {
+      this.announcementGlobalConfig = data.announcementGlobalConfig;
+      this.populateAnnouncementForm();
+    }
+  }
+
+  handleAnnouncementConfig(data) {
+    if (data.global) {
+      this.announcementGlobalConfig = data.config;
+    } else {
+      this.announcementConfig = data.config;
+    }
+    this.populateAnnouncementForm();
+  }
+
+  handleAnnouncementConfigChanged(data) {
+    if (data.global) {
+      this.announcementGlobalConfig = data.config;
+    } else {
+      this.announcementConfig = data.config;
+    }
+    this.populateAnnouncementForm();
+  }
+
+  populateAnnouncementForm() {
+    const globalConfig = this.announcementGlobalConfig || {};
+    const channelConfig = this.announcementConfig || {};
+
+    this.globalAnnouncementToggle.checked = globalConfig.enabled !== false;
+    this.channelAnnouncementToggle.checked = channelConfig.enabled !== false;
+    this.announcementMode.value = channelConfig.mode || globalConfig.mode || 'client';
+    this.announcementTemplate.value = channelConfig.template || globalConfig.template || 'titleArtist';
+    this.customTemplate.value = channelConfig.customTemplate || globalConfig.customTemplate || '';
+    this.customTemplateGroup.style.display = this.announcementTemplate.value === 'custom' ? 'block' : 'none';
+    
+    const tts = { ...(globalConfig.tts || {}), ...(channelConfig.tts || {}) };
+    const ducking = { ...(globalConfig.ducking || {}), ...(channelConfig.ducking || {}) };
+
+    this.duckingEnabled.checked = ducking.enabled !== false;
+    this.ttsRate.value = tts.rate || 1.0;
+    this.ttsPitch.value = tts.pitch || 1.0;
+    this.ttsVolume.value = (tts.volume || 1.0) * 100;
+    this.duckingVolume.value = (ducking.targetVolume || 0.3) * 100;
+    this.fadeInDuration.value = ducking.fadeInDuration || 500;
+    this.fadeOutDuration.value = ducking.fadeOutDuration || 1000;
+
+    document.getElementById('rateValue').textContent = this.ttsRate.value;
+    document.getElementById('pitchValue').textContent = this.ttsPitch.value;
+    document.getElementById('ttsVolumeValue').textContent = this.ttsVolume.value;
+    document.getElementById('duckingVolumeValue').textContent = this.duckingVolume.value;
+    document.getElementById('fadeInValue').textContent = this.fadeInDuration.value;
+    document.getElementById('fadeOutValue').textContent = this.fadeOutDuration.value;
+
+    this.announcementConfigEl.style.opacity = this.globalAnnouncementToggle.checked ? '1' : '0.5';
+    this.announcementConfigEl.style.pointerEvents = this.globalAnnouncementToggle.checked ? 'auto' : 'none';
   }
 
   handleTrackChange(data) {
@@ -280,6 +371,92 @@ class DJPanel {
       if (!this.currentChannel) return;
       this.setVolume(parseInt(e.target.value));
     });
+
+    this.bindAnnouncementEvents();
+  }
+
+  bindAnnouncementEvents() {
+    this.globalAnnouncementToggle.addEventListener('change', () => {
+      this.populateAnnouncementForm();
+    });
+
+    this.announcementTemplate.addEventListener('change', () => {
+      this.customTemplateGroup.style.display = this.announcementTemplate.value === 'custom' ? 'block' : 'none';
+    });
+
+    this.ttsRate.addEventListener('input', (e) => {
+      document.getElementById('rateValue').textContent = e.target.value;
+    });
+
+    this.ttsPitch.addEventListener('input', (e) => {
+      document.getElementById('pitchValue').textContent = e.target.value;
+    });
+
+    this.ttsVolume.addEventListener('input', (e) => {
+      document.getElementById('ttsVolumeValue').textContent = e.target.value;
+    });
+
+    this.duckingVolume.addEventListener('input', (e) => {
+      document.getElementById('duckingVolumeValue').textContent = e.target.value;
+    });
+
+    this.fadeInDuration.addEventListener('input', (e) => {
+      document.getElementById('fadeInValue').textContent = e.target.value;
+    });
+
+    this.fadeOutDuration.addEventListener('input', (e) => {
+      document.getElementById('fadeOutValue').textContent = e.target.value;
+    });
+
+    this.saveAnnouncementBtn.addEventListener('click', () => {
+      this.saveAnnouncementConfig();
+    });
+
+    this.testAnnouncementBtn.addEventListener('click', () => {
+      this.testAnnouncement();
+    });
+  }
+
+  saveAnnouncementConfig() {
+    const globalConfig = {
+      enabled: this.globalAnnouncementToggle.checked
+    };
+    this.sendAnnouncementControl('setAnnouncementConfig', { global: true, config: globalConfig });
+
+    const channelConfig = {
+      enabled: this.channelAnnouncementToggle.checked,
+      mode: this.announcementMode.value,
+      template: this.announcementTemplate.value,
+      customTemplate: this.customTemplate.value,
+      tts: {
+        rate: parseFloat(this.ttsRate.value),
+        pitch: parseFloat(this.ttsPitch.value),
+        volume: parseInt(this.ttsVolume.value) / 100
+      },
+      ducking: {
+        enabled: this.duckingEnabled.checked,
+        targetVolume: parseInt(this.duckingVolume.value) / 100,
+        fadeInDuration: parseInt(this.fadeInDuration.value),
+        fadeOutDuration: parseInt(this.fadeOutDuration.value)
+      }
+    };
+    this.sendAnnouncementControl('setAnnouncementConfig', { global: false, config: channelConfig });
+  }
+
+  testAnnouncement() {
+    const text = this.testAnnouncementText.value.trim() || '这是一条语音播报测试。';
+    this.sendAnnouncementControl('testAnnouncement', { text });
+  }
+
+  sendAnnouncementControl(command, params = {}) {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+
+    this.ws.send(JSON.stringify({
+      action: 'control',
+      channelId: this.currentChannel,
+      command: command,
+      params: params
+    }));
   }
 }
 

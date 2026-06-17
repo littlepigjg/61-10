@@ -27,5 +27,46 @@
       "bitrate": "192k",
       "sampleRate": 44100
     }
-  ]
+  ],
+  "announcements": {
+    "enabled": true,
+    "mode": "client",
+    "template": "full",
+    "customTemplate": "",
+    "tts": {
+      "voice": "zh-CN-XiaoxiaoNeural",
+      "rate": 1.2,
+      "pitch": 1,
+      "volume": 0.9
+    },
+    "ducking": {
+      "enabled": true,
+      "targetVolume": 0.3,
+      "fadeInDuration": 500,
+      "fadeOutDuration": 1000,
+      "preDelay": 200
+    },
+    "channels": {
+      "pop": {
+        "enabled": true,
+        "template": "titleOnly",
+        "tts": null,
+        "ducking": {
+          "targetVolume": 0.2
+        }
+      },
+      "classic": {
+        "enabled": true,
+        "template": null,
+        "tts": null,
+        "ducking": null
+      },
+      "electronic": {
+        "enabled": true,
+        "template": null,
+        "tts": null,
+        "ducking": null
+      }
+    }
+  }
 }

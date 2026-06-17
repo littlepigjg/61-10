@@ -15,6 +15,14 @@ class RadioPlayer {
     this._heartbeatTimer = null;
     this._pageHidden = false;
     this._isPlaying = false;
+    this._isAnnouncing = false;
+    this._announcementVolume = 1.0;
+    this._duckingActive = false;
+    this._originalAudioVolume = 0.8;
+    this._speechSynthesis = window.speechSynthesis;
+    this._currentUtterance = null;
+    this._announcementEnabled = true;
+    this._announcementConfig = null;
 
     this.audio.volume = this.localVolume;
 
@@ -116,6 +124,10 @@ class RadioPlayer {
         this.serverVolume = data.volume || 1.0;
         this._applyCombinedVolume();
         this.updateStatus(data);
+        if (data.announcementConfig) {
+          this._announcementConfig = data.announcementConfig;
+          this._announcementEnabled = data.announcementConfig.enabled !== false;
+        }
         break;
       case 'trackChange':
         this.updateTrack(data.track);
@@ -131,6 +143,21 @@ class RadioPlayer {
       case 'volumeChange':
         this.serverVolume = data.volume;
         this._applyCombinedVolume();
+        break;
+      case 'announcement':
+        this.handleAnnouncement(data);
+        break;
+      case 'announcementStart':
+        console.log('播报开始:', data.text);
+        break;
+      case 'announcementEnd':
+        console.log('播报结束');
+        break;
+      case 'announcementConfigChanged':
+        if (!data.global && data.config) {
+          this._announcementConfig = data.config;
+          this._announcementEnabled = data.config.enabled !== false;
+        }
         break;
     }
   }
@@ -173,6 +200,122 @@ class RadioPlayer {
 
   updateListeners(count) {
     this.listenerCount.textContent = count;
+  }
+
+  handleAnnouncement(data) {
+    if (!this._announcementEnabled || !this._speechSynthesis) return;
+    if (this._isAnnouncing) return;
+
+    const { text, config } = data;
+    const duckingConfig = config?.ducking || {};
+    const ttsConfig = config?.tts || {};
+
+    this._announceWithDucking(text, ttsConfig, duckingConfig);
+  }
+
+  async _announceWithDucking(text, ttsConfig, duckingConfig) {
+    this._isAnnouncing = true;
+
+    try {
+      if (duckingConfig.enabled) {
+        await this._startDucking(duckingConfig);
+      }
+
+      await this._speak(text, ttsConfig);
+
+      if (duckingConfig.enabled) {
+        await this._stopDucking(duckingConfig);
+      }
+    } catch (err) {
+      console.error('Announcement error:', err);
+      if (this._duckingActive) {
+        await this._stopDucking(duckingConfig);
+      }
+    } finally {
+      this._isAnnouncing = false;
+    }
+  }
+
+  async _startDucking(duckingConfig) {
+    if (this._duckingActive) return;
+    
+    this._duckingActive = true;
+    this._originalAudioVolume = this.audio.volume;
+
+    const targetVolume = this._originalAudioVolume * (duckingConfig.targetVolume || 0.3);
+    const duration = duckingConfig.fadeInDuration || 500;
+    const steps = Math.max(10, Math.floor(duration / 50));
+    const stepDuration = duration / steps;
+    const volStep = (targetVolume - this._originalAudioVolume) / steps;
+
+    for (let i = 1; i <= steps; i++) {
+      const newVol = this._originalAudioVolume + (volStep * i);
+      this.audio.volume = Math.max(0, Math.min(1, newVol));
+      await this._wait(stepDuration);
+    }
+  }
+
+  async _stopDucking(duckingConfig) {
+    if (!this._duckingActive) return;
+
+    const startVol = this.audio.volume;
+    const endVol = this._originalAudioVolume;
+    const duration = duckingConfig.fadeOutDuration || 1000;
+    const steps = Math.max(20, Math.floor(duration / 50));
+    const stepDuration = duration / steps;
+    const volStep = (endVol - startVol) / steps;
+
+    for (let i = 1; i <= steps; i++) {
+      const newVol = startVol + (volStep * i);
+      this.audio.volume = Math.max(0, Math.min(1, newVol));
+      await this._wait(stepDuration);
+    }
+
+    this._duckingActive = false;
+  }
+
+  _speak(text, ttsConfig) {
+    return new Promise((resolve, reject) => {
+      if (!this._speechSynthesis) {
+        reject(new Error('Speech synthesis not available'));
+        return;
+      }
+
+      this._speechSynthesis.cancel();
+
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'zh-CN';
+      utterance.rate = ttsConfig.rate || 1.0;
+      utterance.pitch = ttsConfig.pitch || 1.0;
+      utterance.volume = ttsConfig.volume || 1.0;
+
+      const voices = this._speechSynthesis.getVoices();
+      const chineseVoice = voices.find(v => v.lang.startsWith('zh'));
+      if (chineseVoice) {
+        utterance.voice = chineseVoice;
+      }
+
+      utterance.onend = () => {
+        this._currentUtterance = null;
+        resolve();
+      };
+
+      utterance.onerror = (e) => {
+        this._currentUtterance = null;
+        if (e.error !== 'canceled' && e.error !== 'interrupted') {
+          reject(e);
+        } else {
+          resolve();
+        }
+      };
+
+      this._currentUtterance = utterance;
+      this._speechSynthesis.speak(utterance);
+    });
+  }
+
+  _wait(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
   }
 
   updatePlayerUI(channelId) {

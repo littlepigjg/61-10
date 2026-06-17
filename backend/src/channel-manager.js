@@ -103,6 +103,7 @@ class ChannelManager extends EventEmitter {
     channel.currentTrack = channel.playlist[channel.currentIndex];
     channel.isPlaying = true;
     this.emit('play', channelId, channel.currentTrack);
+    this.emit('trackChange', channelId, channel.currentTrack);
     return channel.currentTrack;
   }
 
@@ -135,6 +136,8 @@ class ChannelManager extends EventEmitter {
     channel.currentTrack = channel.playlist[channel.currentIndex];
     channel.isPlaying = true;
     this.emit('play', channelId, channel.currentTrack);
+    this.emit('next', channelId, channel.currentTrack);
+    this.emit('trackChange', channelId, channel.currentTrack);
     return channel.currentTrack;
   }
 
@@ -146,6 +149,8 @@ class ChannelManager extends EventEmitter {
     channel.currentTrack = channel.playlist[channel.currentIndex];
     channel.isPlaying = true;
     this.emit('play', channelId, channel.currentTrack);
+    this.emit('prev', channelId, channel.currentTrack);
+    this.emit('trackChange', channelId, channel.currentTrack);
     return channel.currentTrack;
   }
 

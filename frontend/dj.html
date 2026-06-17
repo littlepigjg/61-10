@@ -66,6 +66,102 @@
             <div class="playlist" id="playlist">
             </div>
           </div>
+
+          <div class="announcement-section">
+            <div class="section-header">
+              <h3>🔊 语音播报设置</h3>
+              <div class="toggle-switch">
+                <label class="switch">
+                  <input type="checkbox" id="globalAnnouncementToggle" checked>
+                  <span class="slider"></span>
+                </label>
+                <span>全局启用</span>
+              </div>
+            </div>
+
+            <div class="announcement-config" id="announcementConfig">
+              <div class="config-group">
+                <label>频道播报</label>
+                <div class="toggle-switch">
+                  <label class="switch">
+                    <input type="checkbox" id="channelAnnouncementToggle" checked>
+                    <span class="slider"></span>
+                  </label>
+                  <span>启用</span>
+                </div>
+              </div>
+
+              <div class="config-group">
+                <label>播报模式</label>
+                <select id="announcementMode">
+                  <option value="client">客户端播报（浏览器TTS）</option>
+                  <option value="server">服务端播报（服务器TTS）</option>
+                </select>
+              </div>
+
+              <div class="config-group">
+                <label>播报模板</label>
+                <select id="announcementTemplate">
+                  <option value="titleOnly">仅歌名</option>
+                  <option value="titleArtist">歌名 + 艺术家</option>
+                  <option value="full">歌名 + 艺术家 + 专辑</option>
+                  <option value="custom">自定义模板</option>
+                </select>
+              </div>
+
+              <div class="config-group" id="customTemplateGroup" style="display:none;">
+                <label>自定义模板</label>
+                <input type="text" id="customTemplate" placeholder="可用变量：{title} {artist} {album}">
+              </div>
+
+              <div class="config-group">
+                <label>
+                  <input type="checkbox" id="duckingEnabled" checked>
+                  播报时降低背景音乐音量
+                </label>
+              </div>
+
+              <div class="config-row">
+                <div class="config-group half">
+                  <label>语速: <span id="rateValue">1.0</span>x</label>
+                  <input type="range" id="ttsRate" min="0.5" max="2.0" step="0.1" value="1.0">
+                </div>
+                <div class="config-group half">
+                  <label>音调: <span id="pitchValue">1.0</span></label>
+                  <input type="range" id="ttsPitch" min="0.5" max="2.0" step="0.1" value="1.0">
+                </div>
+              </div>
+
+              <div class="config-group">
+                <label>音量: <span id="ttsVolumeValue">100</span>%</label>
+                <input type="range" id="ttsVolume" min="0" max="100" step="1" value="100">
+              </div>
+
+              <div class="config-group">
+                <label>闪避目标音量: <span id="duckingVolumeValue">30</span>%</label>
+                <input type="range" id="duckingVolume" min="0" max="100" step="5" value="30">
+              </div>
+
+              <div class="config-row">
+                <div class="config-group half">
+                  <label>淡入时长: <span id="fadeInValue">500</span>ms</label>
+                  <input type="range" id="fadeInDuration" min="100" max="2000" step="100" value="500">
+                </div>
+                <div class="config-group half">
+                  <label>淡出时长: <span id="fadeOutValue">1000</span>ms</label>
+                  <input type="range" id="fadeOutDuration" min="200" max="3000" step="100" value="1000">
+                </div>
+              </div>
+
+              <div class="config-group">
+                <label>测试播报文本</label>
+                <input type="text" id="testAnnouncementText" placeholder="输入测试文本...">
+              </div>
+
+              <button id="testAnnouncementBtn" class="control-btn secondary">🔊 测试播报</button>
+              <button id="saveAnnouncementBtn" class="control-btn primary">💾 保存设置</button>
+            </div>
+          </div>
         </div>
       </section>
     </main>
